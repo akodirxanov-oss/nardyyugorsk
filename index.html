@@ -82,8 +82,11 @@ function computeRating(wins, losses, bonus) {
   return BASE_RATING + w * POINTS_PER_WIN - l * POINTS_PER_LOSS + b;
 }
 
+// Все поражения для показа: групповые (за них снимаются баллы) + плей-офф (баллы не снимаются)
+function totalLosses(x) { return (Number(x.losses) || 0) + (Number(x.playoff_losses) || 0); }
+
 function emptyPlayer() {
-  return { id: null, name: "", gender: "M", wins: 0, losses: 0, city: "Югорск", photo: null };
+  return { id: null, name: "", gender: "M", wins: 0, losses: 0, playoff_losses: 0, city: "Югорск", photo: null };
 }
 
 const VK_CONTACT_URL = "https://vk.ru/akramkhon";
@@ -387,7 +390,7 @@ function App() {
     setSavingPlayer(true);
     const payload = {
       name: playerDraft.name, gender: playerDraft.gender,
-      wins: Number(playerDraft.wins) || 0, losses: Number(playerDraft.losses) || 0,
+      wins: Number(playerDraft.wins) || 0, losses: Number(playerDraft.losses) || 0, playoff_losses: Number(playerDraft.playoff_losses) || 0,
       city: playerDraft.city, photo: playerDraft.photo,
     };
     const { error } = playerDraft.id
@@ -644,7 +647,7 @@ function App() {
                       <div style={{ fontWeight: 700, fontSize: 15 }}>{p.name}</div>
                       <div style={{ fontSize: 12.5, color: COLORS.creamDim, marginTop: 2 }}>{p.city} · {p.gender === "F" ? "жен." : "муж."}</div>
                       <div style={{ marginTop: 10, background: COLORS.feltDark, color: COLORS.goldSoft, borderRadius: 999, padding: "4px 12px", fontSize: 13, fontWeight: 700 }}>{p.rating} очк.</div>
-                      <div style={{ fontSize: 12, color: COLORS.creamDim, marginTop: 6 }}>{p.wins}П – {p.losses}П · {Number(p.wins) + Number(p.losses)} игр</div>
+                      <div style={{ fontSize: 12, color: COLORS.creamDim, marginTop: 6 }}>{p.wins}П – {totalLosses(p)}П · {Number(p.wins) + totalLosses(p)} игр</div>
                       {isAdmin && <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
                         <IconButton onClick={() => openEditPlayerForm(p)} title="Редактировать">✎</IconButton>
                         <IconButton onClick={() => deletePlayer(p.id)} title="Удалить" danger>🗑</IconButton>
@@ -732,7 +735,7 @@ function App() {
                 <button onClick={() => setTab("tournament-detail")} style={{ background: "transparent", border: "none", color: COLORS.creamDim, fontSize: 13, marginBottom: 18, padding: 0 }}>← {selectedTournament.title}</button>
                 <SectionLabel icon="🧮">Расчёты и результаты — {selectedTournament.title}</SectionLabel>
                 <p style={{ fontSize: 12.5, color: COLORS.creamDim, marginTop: -14, marginBottom: 20 }}>
-                  Очки за игры: +{POINTS_PER_WIN} за каждую победу (в группе и в плей-офф), −{POINTS_PER_LOSS} за поражение только в групповом этапе. Поражения в плей-офф и дополнительные игры при равенстве очков не штрафуются. Бонус за место: +{PLACE_BONUS[1]} / +{PLACE_BONUS[2]} / +{PLACE_BONUS[3]} за 1-2-3.
+                  Очки за игры: +{POINTS_PER_WIN} за каждую победу (в группе и в плей-офф), −{POINTS_PER_LOSS} за поражение только в групповом этапе. Поражения в плей-офф записываются в статистику, но баллы за них не снимаются. Дополнительные игры при равенстве очков не учитываются. Бонус за место: +{PLACE_BONUS[1]} / +{PLACE_BONUS[2]} / +{PLACE_BONUS[3]} за 1-2-3.
                 </p>
                 {(() => {
                   const rows = tournamentResults
@@ -758,6 +761,7 @@ function App() {
                             <th style={{ padding: "8px 10px" }}>Игрок</th>
                             <th style={{ padding: "8px 10px" }}>Победы</th>
                             <th style={{ padding: "8px 10px" }}>Поражения (группа)</th>
+                            <th style={{ padding: "8px 10px" }}>Поражения (плей-офф)</th>
                             <th style={{ padding: "8px 10px" }}>Очки за игры</th>
                             <th style={{ padding: "8px 10px" }}>Бонус</th>
                             <th style={{ padding: "8px 10px" }}>Итого</th>
@@ -773,6 +777,9 @@ function App() {
                               </td>
                               <td style={{ padding: "8px 10px" }}>
                                 {isAdmin ? <input type="number" value={r.losses} onChange={(e) => updateTournamentResultRow(r.id, { losses: parseInt(e.target.value || "0", 10) })} style={{ width: 60 }} /> : r.losses}
+                              </td>
+                              <td style={{ padding: "8px 10px" }}>
+                                {isAdmin ? <input type="number" value={r.playoff_losses || 0} onChange={(e) => updateTournamentResultRow(r.id, { playoff_losses: parseInt(e.target.value || "0", 10) })} style={{ width: 60 }} /> : (r.playoff_losses || 0)}
                               </td>
                               <td style={{ padding: "8px 10px", color: COLORS.creamDim }}>{r.gamePoints >= 0 ? `+${r.gamePoints}` : r.gamePoints}</td>
                               <td style={{ padding: "8px 10px" }}>
@@ -843,7 +850,7 @@ function App() {
                   <button key={f.id} onClick={() => setRatingFilter(f.id)} style={{ padding: "7px 14px", borderRadius: 999, border: `1px solid ${ratingFilter === f.id ? COLORS.gold : "#33363C"}`, background: ratingFilter === f.id ? "rgba(176,141,70,0.16)" : "transparent", color: ratingFilter === f.id ? COLORS.goldSoft : COLORS.creamDim, fontSize: 13, fontWeight: 700 }}>{f.label}</button>
                 ))}
               </div>
-              <p style={{ fontSize: 12.5, color: COLORS.creamDim, marginTop: -6, marginBottom: 18 }}>Рейтинг считается автоматически: {BASE_RATING} стартовых очков + {POINTS_PER_WIN} за каждую победу − {POINTS_PER_LOSS} за поражение в групповом этапе (поражения в плей-офф не штрафуются), плюс бонус за призовые места турниров (+{PLACE_BONUS[1]} / +{PLACE_BONUS[2]} / +{PLACE_BONUS[3]} за 1-2-3 место).</p>
+              <p style={{ fontSize: 12.5, color: COLORS.creamDim, marginTop: -6, marginBottom: 18 }}>Рейтинг считается автоматически: {BASE_RATING} стартовых очков + {POINTS_PER_WIN} за каждую победу − {POINTS_PER_LOSS} за поражение в групповом этапе (все поражения, включая плей-офф, учитываются в статистике, но баллы снимаются только за групповые), плюс бонус за призовые места турниров (+{PLACE_BONUS[1]} / +{PLACE_BONUS[2]} / +{PLACE_BONUS[3]} за 1-2-3 место).</p>
               {rankedFiltered.length === 0 ? (
                 <EmptyState onAdd={() => setTab("players")} label="Пока никого в этой категории." buttonLabel="Перейти к игрокам" />
               ) : (
@@ -856,7 +863,7 @@ function App() {
                       <div style={{ width: 40, height: 40, borderRadius: "50%", background: p.photo ? `url(${p.photo}) center/cover` : `url(${p.gender === "F" ? AVATAR_F : AVATAR_M}) center/cover`, flexShrink: 0, border: "1px solid #33363C" }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontWeight: 700, fontSize: 14.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
-                        <div style={{ fontSize: 12, color: COLORS.creamDim }}>{p.wins}П – {p.losses}П</div>
+                        <div style={{ fontSize: 12, color: COLORS.creamDim }}>{p.wins}П – {totalLosses(p)}П</div>
                       </div>
                       <div style={{ fontFamily: "'Manrope', sans-serif", fontWeight: 700, fontSize: 18, color: COLORS.goldSoft, flexShrink: 0 }}>{p.rating}</div>
                     </div>
@@ -894,10 +901,11 @@ function App() {
               <Field label="Город"><input value={playerDraft.city} onChange={(e) => setPlayerDraft({ ...playerDraft, city: e.target.value })} /></Field>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <Field label="Победы"><input type="number" min="0" value={playerDraft.wins} onChange={(e) => setPlayerDraft({ ...playerDraft, wins: Math.max(0, Number(e.target.value)) })} /></Field>
-                <Field label="Поражения"><input type="number" min="0" value={playerDraft.losses} onChange={(e) => setPlayerDraft({ ...playerDraft, losses: Math.max(0, Number(e.target.value)) })} /></Field>
+                <Field label="Поражения в группе (−15)"><input type="number" min="0" value={playerDraft.losses} onChange={(e) => setPlayerDraft({ ...playerDraft, losses: Math.max(0, Number(e.target.value)) })} /></Field>
+                <Field label="Поражения в плей-офф (без штрафа)"><input type="number" min="0" value={playerDraft.playoff_losses || 0} onChange={(e) => setPlayerDraft({ ...playerDraft, playoff_losses: Math.max(0, Number(e.target.value)) })} /></Field>
               </div>
               <div style={{ background: COLORS.feltDark, borderRadius: 8, padding: "10px 12px", fontSize: 13, color: COLORS.creamDim, display: "flex", justifyContent: "space-between" }}>
-                <span>Игр: {Number(playerDraft.wins) + Number(playerDraft.losses)}</span>
+                <span>Игр: {Number(playerDraft.wins) + totalLosses(playerDraft)}</span>
                 <span style={{ color: COLORS.goldSoft, fontWeight: 700 }}>Рейтинг: {computeRating(playerDraft.wins, playerDraft.losses, playerDraft.bonus_points)}</span>
               </div>
               {!!playerDraft.bonus_points && (
