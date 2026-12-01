@@ -97,6 +97,14 @@ const TOURNAMENT_STATUSES = [
 ];
 function statusMeta(id) { return TOURNAMENT_STATUSES.find((s) => s.id === id) || TOURNAMENT_STATUSES[0]; }
 
+// Превращает ISO-время из базы в местное для поля datetime-local (раньше брался UTC, из-за чего время "уезжало" при каждом сохранении)
+function toLocalInputValue(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function emptyTournament() {
   return { id: null, title: "", description: "", start_time: "", location: "бар «Легенды», г. Югорск", status: "open", first_place_id: null, second_place_id: null, third_place_id: null };
 }
@@ -398,7 +406,7 @@ function App() {
   }
 
   function openNewTournamentForm() { setTournamentDraft(emptyTournament()); setShowTournamentForm(true); }
-  function openEditTournamentForm(t) { setTournamentDraft({ ...t, start_time: t.start_time ? t.start_time.slice(0, 16) : "" }); setShowTournamentForm(true); }
+  function openEditTournamentForm(t) { setTournamentDraft({ ...t, start_time: toLocalInputValue(t.start_time) }); setShowTournamentForm(true); }
 
   async function applyPlacementBonusDeltas(oldPlacements, newPlacements) {
     const deltas = {};
@@ -724,7 +732,7 @@ function App() {
                 <button onClick={() => setTab("tournament-detail")} style={{ background: "transparent", border: "none", color: COLORS.creamDim, fontSize: 13, marginBottom: 18, padding: 0 }}>← {selectedTournament.title}</button>
                 <SectionLabel icon="🧮">Расчёты и результаты — {selectedTournament.title}</SectionLabel>
                 <p style={{ fontSize: 12.5, color: COLORS.creamDim, marginTop: -14, marginBottom: 20 }}>
-                  Очки за игры: {POINTS_PER_WIN} за победу, −{POINTS_PER_LOSS} за поражение. Бонус за место: +{PLACE_BONUS[1]} / +{PLACE_BONUS[2]} / +{PLACE_BONUS[3]} за 1-2-3.
+                  Очки за игры: +{POINTS_PER_WIN} за каждую победу (в группе и в плей-офф), −{POINTS_PER_LOSS} за поражение только в групповом этапе. Поражения в плей-офф и дополнительные игры при равенстве очков не штрафуются. Бонус за место: +{PLACE_BONUS[1]} / +{PLACE_BONUS[2]} / +{PLACE_BONUS[3]} за 1-2-3.
                 </p>
                 {(() => {
                   const rows = tournamentResults
@@ -749,7 +757,7 @@ function App() {
                           <tr style={{ borderBottom: "1px solid #25272C", color: COLORS.creamDim, textAlign: "left" }}>
                             <th style={{ padding: "8px 10px" }}>Игрок</th>
                             <th style={{ padding: "8px 10px" }}>Победы</th>
-                            <th style={{ padding: "8px 10px" }}>Поражения</th>
+                            <th style={{ padding: "8px 10px" }}>Поражения (группа)</th>
                             <th style={{ padding: "8px 10px" }}>Очки за игры</th>
                             <th style={{ padding: "8px 10px" }}>Бонус</th>
                             <th style={{ padding: "8px 10px" }}>Итого</th>
@@ -835,7 +843,7 @@ function App() {
                   <button key={f.id} onClick={() => setRatingFilter(f.id)} style={{ padding: "7px 14px", borderRadius: 999, border: `1px solid ${ratingFilter === f.id ? COLORS.gold : "#33363C"}`, background: ratingFilter === f.id ? "rgba(176,141,70,0.16)" : "transparent", color: ratingFilter === f.id ? COLORS.goldSoft : COLORS.creamDim, fontSize: 13, fontWeight: 700 }}>{f.label}</button>
                 ))}
               </div>
-              <p style={{ fontSize: 12.5, color: COLORS.creamDim, marginTop: -6, marginBottom: 18 }}>Рейтинг считается автоматически: {BASE_RATING} стартовых очков + {POINTS_PER_WIN} за победу − {POINTS_PER_LOSS} за поражение, плюс бонус за призовые места турниров (+{PLACE_BONUS[1]} / +{PLACE_BONUS[2]} / +{PLACE_BONUS[3]} за 1-2-3 место).</p>
+              <p style={{ fontSize: 12.5, color: COLORS.creamDim, marginTop: -6, marginBottom: 18 }}>Рейтинг считается автоматически: {BASE_RATING} стартовых очков + {POINTS_PER_WIN} за каждую победу − {POINTS_PER_LOSS} за поражение в групповом этапе (поражения в плей-офф не штрафуются), плюс бонус за призовые места турниров (+{PLACE_BONUS[1]} / +{PLACE_BONUS[2]} / +{PLACE_BONUS[3]} за 1-2-3 место).</p>
               {rankedFiltered.length === 0 ? (
                 <EmptyState onAdd={() => setTab("players")} label="Пока никого в этой категории." buttonLabel="Перейти к игрокам" />
               ) : (
